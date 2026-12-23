@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Héroes vs Centinelas - Juego</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #070b16; color: #fff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* HUD superior */
+    #hud {
+      position: fixed; top: 10px; left: 10px; right: 10px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      pointer-events: none; z-index: 20;
+    }
+    .hud-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: auto; }
+    .pill {
+      background: rgba(15, 23, 42, 0.85); border: 2px solid #38bdf8;
+      border-radius: 999px; padding: 6px 12px; font-weight: 800; font-size: 13px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .pill.gems { border-color: #f472b6; color: #fbcfe8; }
+    .pill.wave { border-color: #f59e0b; color: #fde68a; }
+    .btn {
+      background: linear-gradient(180deg, #2563eb, #1d4ed8); color: #fff;
+      border: 2px solid #93c5fd; border-radius: 12px; padding: 7px 12px;
+      font-weight: 800; font-size: 13px; cursor: pointer;
+    }
+    .btn:active { transform: translateY(2px); }
+    .btn.secondary { background: linear-gradient(180deg, #334155, #1e293b); border-color: #64748b; }
+
+    /* Controles táctiles */
+    #controls {
+      position: fixed; bottom: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      pointer-events: none; z-index: 25;
+    }
+    .pad { display: flex; gap: 10px; pointer-events: auto; }
+    .touch-btn {
+      width: 66px; height: 66px; border-radius: 20px;
+      background: rgba(15, 23, 42, 0.78); border: 2px solid #38bdf8;
+      color: #fff; font-weight: 900; font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none;
+    }
+    .touch-btn.fire {
+      width: 84px; height: 84px; border-radius: 999px;
+      background: rgba(239, 68, 68, 0.85); border-color: #fca5a5; font-size: 15px;
+    }
+    .touch-btn.ulti {
+      width: 74px; height: 74px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.85); border-color: #fde047; color: #000; font-size: 14px;
+    }
+    .touch-btn.ulti:disabled { opacity: 0.4; filter: grayscale(1); }
+
+    /* Modales */
+    .modal {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.88);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal.open { display: flex; }
+    .panel {
+      width: 100%; max-width: 560px; max-height: 86vh; overflow-y: auto;
+      background: #0f172a; border: 3px solid #38bdf8; border-radius: 22px; padding: 20px;
+    }
+    .panel h2 { font-size: 22px; margin-bottom: 12px; color: #fde047; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .card {
+      background: #1e293b; border: 2px solid #334155; border-radius: 14px; padding: 12px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .card.active { border-color: #22c55e; }
+    .card button {
+      margin-top: auto; padding: 8px; border-radius: 10px; border: none;
+      font-weight: 800; cursor: pointer; background: #22c55e; color: #052e16;
+    }
+    .card button.locked { background: #f472b6; color: #3b0722; }
+    .card button.equip { background: #38bdf8; color: #082f49; }
+
+    /* Animación de ULTI */
+    #ultiBanner {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: radial-gradient(circle, rgba(250,204,21,0.35), rgba(0,0,0,0.65));
+      font-size: clamp(28px, 6vw, 56px); font-weight: 900; color: #fde047;
+      text-shadow: 0 0 24px #f97316; z-index: 40; pointer-events: none;
+    }
+    #ultiBanner.show { display: flex; }
+
+    /* Game Over */
+    #gameOver {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(2, 6, 23, 0.92); z-index: 60; padding: 16px;
+    }
+    #gameOver.show { display: flex; }
+    .go-box {
+      text-align: center; background: #0f172a; border: 3px solid #ef4444;
+      border-radius: 24px; padding: 28px; max-width: 380px; width: 100%;
+    }
+    .go-box h1 { color: #f87171; font-size: 34px; margin-bottom: 10px; }
+    .go-box p { color: #cbd5e1; margin-bottom: 20px; }
+    .go-box button {
+      width: 100%; padding: 14px; font-size: 18px; font-weight: 900;
+      border-radius: 14px; border: none; background: #22c55e; color: #052e16; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="hud-group">
+      <div class="pill wave" id="hudWave">Oleada 1</div>
+      <div class="pill" id="hudHp">HP: 100/100</div>
+      <div class="pill gems" id="hudGems">💎 0</div>
+      <div class="pill" id="hudUlti">ULTI: 0%</div>
+    </div>
+    <div class="hud-group">
+      <button class="btn" id="btnShop">Tienda / Héroes</button>
+      <button class="btn" id="btnUpgrades">Mejoras</button>
+      <button class="btn secondary" id="btnSettings">Ajustes</button>
+      <a class="btn secondary" href="index.html" style="text-decoration:none;">Portal</a>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="pad">
+      <button class="touch-btn" id="btnUp">▲</button>
+      <button class="touch-btn" id="btnDown">▼</button>
+    </div>
+    <div class="pad">
+      <button class="touch-btn ulti" id="btnUlti" disabled>ULTI</button>
+      <button class="touch-btn fire" id="btnFire">DISPARAR</button>
+    </div>
+  </div>
+
+  <div id="ultiBanner">¡ULTI ACTIVADA!</div>
+
+  <div class="modal" id="modalShop">
+    <div class="panel">
+      <h2>Héroes y Skins</h2>
+      <div class="grid" id="heroesGrid"></div>
+      <h3>Skins</h3>
+      <div class="grid" id="skinsGrid"></div>
+      <button class="btn secondary" style="width:100%;" data-close="modalShop">Cerrar</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modalUpgrades">
+    <div class="panel">
+      <h2>Mejoras</h2>
+      <div class="grid" id="upgradesGrid"></div>
+      <button class="btn secondary" style="width:100%;" data-close="modalUpgrades">Cerrar</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modalSettings">
+    <div class="panel">
+      <h2>Ajustes</h2>
+      <div class="card" style="margin-bottom:14px;">
+        <label style="display:flex; justify-content:space-between; align-items:center; font-weight:700;">
+          <span>Sonido / Efectos</span>
+          <input type="checkbox" id="optSound" checked />
+        </label>
+        <label style="display:flex; justify-content:space-between; align-items:center; font-weight:700; margin-top:10px;">
+          <span>Autodisparo</span>
+          <input type="checkbox" id="optAutoFire" />
+        </label>
+      </div>
+      <button class="btn secondary" style="width:100%;" data-close="modalSettings">Cerrar</button>
+    </div>
+  </div>
+
+  <div id="gameOver">
+    <div class="go-box">
+      <h1>GAME OVER</h1>
+      <p id="goStats">Llegaste a la oleada 1</p>
+      <button id="btnRetry">Jugar de nuevo</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const HEROES = [
+      { id: 'cyclops', name: 'Cyclops', cost: 0, color: '#38bdf8', ultiName: 'RAYO ÓPTICO TOTAL' },
+      { id: 'spiderman', name: 'Spider-Man', cost: 10, color: '#ef4444', ultiName: 'TORMENTA ARÁCNIDA' },
+      { id: 'ironman', name: 'Iron Man', cost: 20, color: '#f59e0b', ultiName: 'UNIBEAM NUCLEAR' }
+    ];
+    const SKINS = [
+      { id: 'classic', name: 'Clásico', cost: 0, accent: '#ffffff' },
+      { id: 'neon', name: 'Neón', cost: 5, accent: '#22d3ee' },
+      { id: 'gold', name: 'Dorado', cost: 15, accent: '#fde047' }
+    ];
+
+    const state = {
+      gems: 0,
+      wave: 1,
+      wavesClearedForGems: 0,
+      unlockedHeroes: ['cyclops'],
+      heroId: 'cyclops',
+      unlockedSkins: ['classic'],
+      skinId: 'classic',
+      upgrades: { hp: 1, dmg: 1, rate: 1, ultiRate: 1 },
+      sound: true,
+      autoFire: false,
+      paused: false,
+      gameOver: false,
+      ultiCharge: 0,
+      ultiAnimTimer: 0
+    };
+
+    const player = { x: 90, y: 240, r: 22, vy: 0, hp: 100, maxHp: 100, fireCooldown: 0 };
+    let bullets = [];
+    let enemies = [];
+    let particles = [];
+    let scrollX = 0;
+
+    const input = { up: false, down: false, fire: false };
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      player.y = Math.min(Math.max(player.y, 80), canvas.height - 90);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function beep(freq = 440, dur = 0.08, type = 'square') {
+      if (!state.sound) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ac = new AudioCtx();
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        g.gain.value = 0.06;
+        osc.connect(g); g.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function getStats() {
+      const maxHp = 100 + (state.upgrades.hp - 1) * 25;
+      const dmg = 28 + (state.upgrades.dmg - 1) * 10;
+      const fireDelay = Math.max(0.11, 0.34 - (state.upgrades.rate - 1) * 0.04);
+      const ultiGain = 10 + (state.upgrades.ultiRate - 1) * 3;
+      return { maxHp, dmg, fireDelay, ultiGain };
+    }
+
+    function spawnWave(waveNum) {
+      const hp = 500 + (waveNum - 1) * 500;
+      const count = Math.min(5, 2 + Math.floor(waveNum / 3));
+      for (let i = 0; i < count; i++) {
+        enemies.push({
+          x: canvas.width + 80 + i * 150,
+          y: 90 + Math.random() * Math.max(120, canvas.height - 210),
+          r: 28,
+          hp,
+          maxHp: hp,
+          speed: 1.4 + Math.min(2.2, waveNum * 0.08),
+          hitFlash: 0
+        });
+      }
+    }
+
+    function resetRun() {
+      const st = getStats();
+      player.maxHp = st.maxHp;
+      player.hp = st.maxHp;
+      player.y = canvas.height * 0.5;
+      bullets = [];
+      enemies = [];
+      particles = [];
+      state.wave = 1;
+      state.wavesClearedForGems = 0;
+      state.ultiCharge = 0;
+      state.gameOver = false;
+      document.getElementById('gameOver').classList.remove('show');
+      spawnWave(1);
+    }
+
+    function triggerUlti() {
+      if (state.ultiCharge < 100 || state.gameOver) return;
+      state.ultiCharge = 0;
+      const hero = HEROES.find(h => h.id === state.heroId) || HEROES[0];
+      const banner = document.getElementById('ultiBanner');
+      banner.textContent = hero.ultiName;
+      banner.classList.add('show');
+      state.ultiAnimTimer = 0.85;
+      beep(780, 0.25, 'sawtooth');
+
+      const st = getStats();
+      const ultiDmg = st.dmg * 12;
+      enemies.forEach(e => {
+        e.hp -= ultiDmg;
+        e.hitFlash = 0.35;
+      });
+      for (let i = 0; i < 36; i++) {
+        particles.push({
+          x: canvas.width * 0.5, y: player.y,
+          vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.5) * 14,
+          life: 0.6, color: hero.color
+        });
+      }
+    }
+
+    function shoot() {
+      const st = getStats();
+      const hero = HEROES.find(h => h.id === state.heroId) || HEROES[0];
+      bullets.push({
+        x: player.x + player.r + 6,
+        y: player.y,
+        vx: 11,
+        dmg: st.dmg,
+        color: hero.color
+      });
+      beep(520, 0.05, 'triangle');
+    }
+
+    function renderModals() {
+      const hGrid = document.getElementById('heroesGrid');
+      hGrid.innerHTML = '';
+      HEROES.forEach(h => {
+        const unlocked = state.unlockedHeroes.includes(h.id);
+        const active = state.heroId === h.id;
+        const card = document.createElement('div');
+        card.className = 'card' + (active ? ' active' : '');
+        card.innerHTML = `<strong>${h.name}</strong><span style="font-size:12px;color:#cbd5e1;">ULTI: ${h.ultiName}</span>`;
+        const btn = document.createElement('button');
+        if (active) { btn.textContent = 'Equipado'; btn.disabled = true; }
+        else if (unlocked) {
+          btn.textContent = 'Equipar'; btn.className = 'equip';
+          btn.addEventListener('click', () => { state.heroId = h.id; renderModals(); });
+        } else {
+          btn.textContent = `Desbloquear (💎 ${h.cost})`; btn.className = 'locked';
+          btn.addEventListener('click', () => {
+            if (state.gems >= h.cost) {
+              state.gems -= h.cost;
+              state.unlockedHeroes.push(h.id);
+              state.heroId = h.id;
+              renderModals();
+            }
+          });
+        }
+        card.appendChild(btn);
+        hGrid.appendChild(card);
+      });
+
+      const sGrid = document.getElementById('skinsGrid');
+      sGrid.innerHTML = '';
+      SKINS.forEach(s => {
+        const unlocked = state.unlockedSkins.includes(s.id);
+        const active = state.skinId === s.id;
+        const card = document.createElement('div');
+        card.className = 'card' + (active ? ' active' : '');
+        card.innerHTML = `<strong>${s.name}</strong><span style="font-size:12px;color:${s.accent};">● Detalle</span>`;
+        const btn = document.createElement('button');
+        if (active) { btn.textContent = 'Activa'; btn.disabled = true; }
+        else if (unlocked) {
+          btn.textContent = 'Usar'; btn.className = 'equip';
+          btn.addEventListener('click', () => { state.skinId = s.id; renderModals(); });
+        } else {
+          btn.textContent = `Comprar (💎 ${s.cost})`; btn.className = 'locked';
+          btn.addEventListener('click', () => {
+            if (state.gems >= s.cost) {
+              state.gems -= s.cost;
+              state.unlockedSkins.push(s.id);
+              state.skinId = s.id;
+              renderModals();
+            }
+          });
+        }
+        card.appendChild(btn);
+        sGrid.appendChild(card);
+      });
+
+      const uGrid = document.getElementById('upgradesGrid');
+      uGrid.innerHTML = '';
+      const defs = [
+        ['hp', 'Vida Máx'], ['dmg', 'Daño'], ['rate', 'Cadencia'], ['ultiRate', 'Carga ULTI']
+      ];
+      defs.forEach(([key, label]) => {
+        const lv = state.upgrades[key];
+        const cost = lv * 3;
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `<strong>${label}</strong><span>Nv. ${lv}</span>`;
+        const btn = document.createElement('button');
+        btn.textContent = `Mejorar (💎 ${cost})`;
+        btn.addEventListener('click', () => {
+          if (state.gems >= cost) {
+            state.gems -= cost;
+            state.upgrades[key]++;
+            const st = getStats();
+            player.maxHp = st.maxHp;
+            player.hp = Math.min(player.maxHp, player.hp + 25);
+            renderModals();
+          }
+        });
+        card.appendChild(btn);
+        uGrid.appendChild(card);
+      });
+    }
+
+    function bindHold(el, key) {
+      el.addEventListener('pointerdown', e => { e.preventDefault(); input[key] = true; });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+        el.addEventListener(ev, () => { input[key] = false; })
+      );
+    }
+    bindHold(document.getElementById('btnUp'), 'up');
+    bindHold(document.getElementById('btnDown'), 'down');
+    bindHold(document.getElementById('btnFire'), 'fire');
+
+    document.getElementById('btnUlti').addEventListener('click', triggerUlti);
+    document.getElementById('btnRetry').addEventListener('click', resetRun);
+
+    document.getElementById('btnShop').addEventListener('click', () => { state.paused = true; renderModals(); document.getElementById('modalShop').classList.add('open'); });
+    document.getElementById('btnUpgrades').addEventListener('click', () => { state.paused = true; renderModals(); document.getElementById('modalUpgrades').classList.add('open'); });
+    document.getElementById('btnSettings').addEventListener('click', () => { state.paused = true; document.getElementById('modalSettings').classList.add('open'); });
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.close).classList.remove('open');
+        state.paused = false;
+      });
+    });
+
+    document.getElementById('optSound').addEventListener('change', e => state.sound = e.target.checked);
+    document.getElementById('optAutoFire').addEventListener('change', e => state.autoFire = e.target.checked);
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowUp' || e.key === 'w') input.up = true;
+      if (e.key === 'ArrowDown' || e.key === 's') input.down = true;
+      if (e.key === ' ' || e.key === 'ArrowRight') input.fire = true;
+      if (e.key.toLowerCase() === 'u') triggerUlti();
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowUp' || e.key === 'w') input.up = false;
+      if (e.key === 'ArrowDown' || e.key === 's') input.down = false;
+      if (e.key === ' ' || e.key === 'ArrowRight') input.fire = false;
+    });
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!state.paused && !state.gameOver) {
+        update(dt);
+      }
+      draw();
+      updateHud();
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt) {
+      const st = getStats();
+      scrollX += 140 * dt;
+
+      if (state.ultiAnimTimer > 0) {
+        state.ultiAnimTimer -= dt;
+        if (state.ultiAnimTimer <= 0) document.getElementById('ultiBanner').classList.remove('show');
+      }
+
+      const speedY = 300;
+      if (input.up) player.y -= speedY * dt;
+      if (input.down) player.y += speedY * dt;
+      player.y = Math.min(Math.max(player.y, 70), canvas.height - 110);
+
+      player.fireCooldown -= dt;
+      if ((input.fire || state.autoFire) && player.fireCooldown <= 0) {
+        shoot();
+        player.fireCooldown = st.fireDelay;
+      }
+
+      bullets.forEach(b => b.x += b.vx);
+      bullets = bullets.filter(b => b.x < canvas.width + 40);
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.x -= e.speed;
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          const b = bullets[j];
+          const dx = b.x - e.x, dy = b.y - e.y;
+          if (dx * dx + dy * dy < (e.r + 8) * (e.r + 8)) {
+            e.hp -= b.dmg;
+            e.hitFlash = 0.08;
+            bullets.splice(j, 1);
+            state.ultiCharge = Math.min(100, state.ultiCharge + st.ultiGain * 0.25);
+          }
+        }
+
+        const pdx = player.x - e.x, pdy = player.y - e.y;
+        if (pdx * pdx + pdy * pdy < (player.r + e.r) * (player.r + e.r)) {
+          player.hp -= 38 * dt;
+        }
+        if (e.x < -40) {
+          player.hp -= 24;
+          enemies.splice(i, 1);
+          continue;
+        }
+
+        if (e.hp <= 0) {
+          state.ultiCharge = Math.min(100, state.ultiCharge + st.ultiGain);
+          for (let k = 0; k < 12; k++) {
+            particles.push({
+              x: e.x, y: e.y,
+              vx: (Math.random() - 0.5) * 9, vy: (Math.random() - 0.5) * 9,
+              life: 0.45, color: '#fb923c'
+            });
+          }
+          enemies.splice(i, 1);
+        }
+      }
+
+      if (enemies.length === 0) {
+        state.wave++;
+        state.wavesClearedForGems++;
+        if (state.wavesClearedForGems >= 10) {
+          state.gems += 5;
+          state.wavesClearedForGems -= 10;
+          beep(880, 0.2, 'sine');
+        }
+        spawnWave(state.wave);
+      }
+
+      particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life -= dt; });
+      particles = particles.filter(p => p.life > 0);
+
+      if (player.hp <= 0) {
+        player.hp = 0;
+        state.gameOver = true;
+        document.getElementById('goStats').textContent = `Llegaste a la oleada ${state.wave} • Gemas: ${state.gems}`;
+        document.getElementById('gameOver').classList.add('show');
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = '#090f1d';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.lineWidth = 2;
+      const step = 64;
+      for (let x = -(scrollX % step); x < canvas.width; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+
+      const hero = HEROES.find(h => h.id === state.heroId) || HEROES[0];
+      const skin = SKINS.find(s => s.id === state.skinId) || SKINS[0];
+
+      ctx.fillStyle = hero.color;
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = skin.accent; ctx.lineWidth = 4; ctx.stroke();
+
+      bullets.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x - 10, b.y - 4, 20, 8);
+      });
+
+      enemies.forEach(e => {
+        ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#a855f7';
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 3; ctx.stroke();
+
+        const pct = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(e.x - 30, e.y - e.r - 16, 60, 8);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(e.x - 30, e.y - e.r - 16, 60 * pct, 8);
+      });
+
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function updateHud() {
+      document.getElementById('hudWave').textContent = `Oleada ${state.wave}`;
+      document.getElementById('hudHp').textContent = `HP: ${Math.ceil(player.hp)}/${player.maxHp}`;
+      document.getElementById('hudGems').textContent = `💎 ${state.gems}`;
+      const u = Math.floor(state.ultiCharge);
+      document.getElementById('hudUlti').textContent = `ULTI: ${u}%`;
+      document.getElementById('btnUlti').disabled = u < 100;
+    }
+
+    resetRun();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
